@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Package Pricing Calculator</title>
+    <!-- Load Tailwind CSS for modern styling -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* Custom styles for professional look and feel */
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #1f2937; /* Dark background */
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            padding: 20px;
+        }
+        .calc-container {
+            width: 100%;
+            max-width: 500px;
+            box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.5), 0 8px 10px -6px rgba(0, 0, 0, 0.5);
+        }
+        input[type="number"]::-webkit-outer-spin-button,
+        input[type="number"]::-webkit-inner-spin-button {
+            -webkit-appearance: none;
+            margin: 0;
+        }
+        input[type="number"] {
+            -moz-appearance: textfield;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="calc-container bg-gray-800 p-8 rounded-xl">
+        <h1 class="text-3xl font-bold text-white mb-6 border-b border-gray-700 pb-3">
+            Package Recommendation Tool
+        </h1>
+
+        <!-- Input Fields -->
+        <div class="space-y-6">
+            <div>
+                <label for="documents" class="block text-sm font-medium text-gray-300 mb-2">
+                    Required Monthly Documents (e.g., 5500)
+                </label>
+                <input type="number" id="documents" min="0" value="1000"
+                       class="w-full p-3 bg-gray-900 text-white rounded-lg border border-gray-700 focus:ring-yellow-500 focus:border-yellow-500 transition duration-150"
+                       oninput="calculatePackage()" placeholder="Enter number of documents">
+            </div>
+            
+            <!-- NEW WORKFLOWS FIELD ADDED HERE -->
+            <div>
+                <label for="workflows" class="block text-sm font-medium text-gray-300 mb-2">
+                    Required Workflows (e.g., 5)
+                </label>
+                <input type="number" id="workflows" min="1" value="2"
+                       class="w-full p-3 bg-gray-900 text-white rounded-lg border border-gray-700 focus:ring-yellow-500 focus:border-yellow-500 transition duration-150"
+                       oninput="calculatePackage()" placeholder="Enter number of workflows">
+            </div>
+            
+            <div>
+                <label for="xrayModels" class="block text-sm font-medium text-gray-300 mb-2">
+                    Required X-ray Models (e.g., 4)
+                </label>
+                <input type="number" id="xrayModels" min="1" value="1"
+                       class="w-full p-3 bg-gray-900 text-white rounded-lg border border-gray-700 focus:ring-yellow-500 focus:border-yellow-500 transition duration-150"
+                       oninput="calculatePackage()" placeholder="Enter number of models">
+            </div>
+        </div>
+
+        <!-- Result Display -->
+        <div class="mt-8 pt-6 border-t border-gray-700">
+            <h2 class="text-xl font-semibold text-gray-200 mb-4">
+                Recommended Package
+            </h2>
+
+            <!-- Recommended Package Card -->
+            <div id="result-card" class="bg-gray-700 p-5 rounded-lg border-2 border-yellow-500 transition duration-300">
+                <div id="packageName" class="text-3xl font-extrabold text-yellow-400 mb-2">Starter</div>
+                <div id="packagePrice" class="text-2xl font-bold text-green-400 mb-4">$10,000</div>
+                
+                <div id="packageFeatures" class="text-sm text-gray-300 space-y-1">
+                    <p><strong class="text-white">Documents:</strong> 1,000</p>
+                    <p><strong class="text-white">Workflows:</strong> 2 Essential</p>
+                    <p><strong class="text-white">X-ray Models:</strong> 1</p>
+                    <p><strong class="text-white">Timeline:</strong> 6-8 weeks</p>
+                </div>
+            </div>
+
+            <!-- Overflow Message -->
+            <p id="overflow-message" class="text-sm text-red-400 mt-4 hidden">
+                Your requirements exceed the maximum defined package (Enterprise). Please contact us for custom pricing.
+            </p>
+        </div>
+
+    </div>
+
+    <script>
+        // Define the pricing tiers based on the data you provided.
+        // Documents, Workflows, and X-ray Models are used as the primary matching criteria.
+        const PRICING_TIERS = [
+            // Added 'workflowsCount' for easy numerical comparison
+            { name: "Starter", price: 10000, documents: 1000, xRayModels: 1, workflows: "2 Essential", workflowsCount: 2, timeline: "6-8 weeks" },
+            { name: "Growth", price: 15000, documents: 2000, xRayModels: 2, workflows: "3 Essential", workflowsCount: 3, timeline: "8-10 weeks" },
+            { name: "Foundation", price: 20000, documents: 5000, xRayModels: 3, workflows: "4 Essential", workflowsCount: 4, timeline: "10-12 weeks" },
+            // Note: Foundation Plus workflows are '4 Essential' (the same as Foundation), we use 4 for matching.
+            { name: "Foundation Plus", price: 24000, documents: 7500, xRayModels: 3, workflows: "4 Essential", workflowsCount: 4, timeline: "10-12 weeks" }, 
+            { name: "Professional", price: 29000, documents: 10000, xRayModels: 4, workflows: "5 Essential", workflowsCount: 5, timeline: "12-14 weeks" },
+            { name: "Enterprise", price: 45000, documents: 20000, xRayModels: 5, workflows: "6 Essential", workflowsCount: 6, timeline: "14-16 weeks" },
+        ].sort((a, b) => a.documents - b.documents); // Sort by documents ascending for reliable tier finding
+
+        // DOM elements for output
+        const packageNameEl = document.getElementById('packageName');
+        const packagePriceEl = document.getElementById('packagePrice');
+        const packageFeaturesEl = document.getElementById('packageFeatures');
+        const overflowMessageEl = document.getElementById('overflow-message');
+        const resultCardEl = document.getElementById('result-card');
+
+        // Helper function to format currency
+        function formatCurrency(amount) {
+            return new Intl.NumberFormat('en-US', {
+                style: 'currency',
+                currency: 'USD',
+                minimumFractionDigits: 0
+            }).format(amount);
+        }
+
+        // Main calculation function
+        function calculatePackage() {
+            const requiredDocuments = parseInt(document.getElementById('documents').value) || 0;
+            const requiredXRayModels = parseInt(document.getElementById('xrayModels').value) || 0;
+            const requiredWorkflows = parseInt(document.getElementById('workflows').value) || 0; // Read new Workflows input
+            
+            // Handle zero or negative inputs
+            if (requiredDocuments < 0 || requiredXRayModels < 0 || requiredWorkflows < 0) {
+                 packageNameEl.textContent = "Invalid Input";
+                 packagePriceEl.textContent = "";
+                 packageFeaturesEl.innerHTML = "<p>Please enter positive values for your requirements.</p>";
+                 overflowMessageEl.classList.add('hidden');
+                 resultCardEl.style.borderColor = '#dc2626'; // Red border for error
+                 return;
+            }
+
+            let bestFitPackage = null;
+
+            // Find the minimum package that satisfies ALL THREE requirements
+            for (const tier of PRICING_TIERS) {
+                if (requiredDocuments <= tier.documents && 
+                    requiredXRayModels <= tier.xRayModels && 
+                    requiredWorkflows <= tier.workflowsCount // NEW CHECK
+                ) {
+                    bestFitPackage = tier;
+                    break; // Found the smallest package that fits, so we can stop searching
+                }
+            }
+
+            // Get the highest tier for comparison against overflow
+            const highestTier = PRICING_TIERS[PRICING_TIERS.length - 1];
+
+            if (bestFitPackage) {
+                // Case 1: A package was found
+                packageNameEl.textContent = bestFitPackage.name;
+                packagePriceEl.textContent = formatCurrency(bestFitPackage.price);
+                
+                // Update display order to reflect the input fields (Documents, Workflows, X-ray Models)
+                packageFeaturesEl.innerHTML = `
+                    <p><strong class="text-white">Documents:</strong> ${new Intl.NumberFormat().format(bestFitPackage.documents)}</p>
+                    <p><strong class="text-white">Workflows:</strong> ${bestFitPackage.workflows}</p>
+                    <p><strong class="text-white">X-ray Models:</strong> ${bestFitPackage.xRayModels}</p>
+                    <p><strong class="text-white">Timeline:</strong> ${bestFitPackage.timeline}</p>
+                `;
+                overflowMessageEl.classList.add('hidden');
+                resultCardEl.style.borderColor = '#f59e0b'; // Yellow border for success
+            } else if (requiredDocuments > highestTier.documents || requiredXRayModels > highestTier.xRayModels || requiredWorkflows > highestTier.workflowsCount) {
+                // Case 2: Requirements exceed the highest tier (Enterprise) - now checks all three
+                packageNameEl.textContent = "Custom Quote Required";
+                packagePriceEl.textContent = "Contact Sales";
+                packageFeaturesEl.innerHTML = `
+                    <p>Your needs are greater than our Enterprise package limits:</p>
+                    <p class="mt-2 text-base"><strong class="text-white">Documents:</strong> ${new Intl.NumberFormat().format(requiredDocuments)}</p>
+                    <p><strong class="text-white">Workflows:</strong> ${requiredWorkflows}</p>
+                    <p><strong class="text-white">X-ray Models:</strong> ${requiredXRayModels}</p>
+                `;
+                overflowMessageEl.classList.remove('hidden');
+                resultCardEl.style.borderColor = '#f59e0b'; // Yellow border
+            } else {
+                 // Case 3: Default/Minimum requirement satisfied by Starter
+                 const defaultTier = PRICING_TIERS[0];
+                 packageNameEl.textContent = defaultTier.name;
+                 packagePriceEl.textContent = formatCurrency(defaultTier.price);
+                 packageFeaturesEl.innerHTML = `
+                    <p><strong class="text-white">Documents:</strong> ${new Intl.NumberFormat().format(defaultTier.documents)}</p>
+                    <p><strong class="text-white">Workflows:</strong> ${defaultTier.workflows}</p>
+                    <p><strong class="text-white">X-ray Models:</strong> ${defaultTier.xRayModels}</p>
+                    <p><strong class="text-white">Timeline:</strong> ${defaultTier.timeline}</p>
+                 `;
+                 overflowMessageEl.classList.add('hidden');
+                 resultCardEl.style.borderColor = '#f59e0b'; // Yellow border
+            }
+        }
+
+        // Run on page load with default values
+        document.addEventListener('DOMContentLoaded', calculatePackage);
+    </script>
+
+</body>
+</html>
